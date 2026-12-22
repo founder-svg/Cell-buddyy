@@ -1,7 +1,8 @@
 import React from 'react';
-import { X, Printer, CheckCircle2 } from 'lucide-react';
+import { X, Printer, Download, CheckCircle2 } from 'lucide-react';
 import { EmiPlan, EmiInstallment, StoreProfile } from '../types';
 import { formatINR } from '../utils/gstCalculator';
+import { cellBuddyPdf } from '../utils/pdfGenerator';
 import { WIXFOX_BRAND } from '../utils/wixfoxPitch';
 import cellBuddyyLogo from '../assets/cell-buddyy-logo.jpg';
 import wixfoxLogo from '../assets/wixfox-logo.png';
@@ -16,6 +17,18 @@ interface EmiSlipModalProps {
 export const EmiSlipModal: React.FC<EmiSlipModalProps> = ({ plan, installment, store, onClose }) => {
   if (!plan || !installment) return null;
 
+  const handleDownloadPdf = () => {
+    const { blob, fileName } = cellBuddyPdf.generateEmiSlipPdfBlob(plan, installment, store);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
@@ -23,11 +36,18 @@ export const EmiSlipModal: React.FC<EmiSlipModalProps> = ({ plan, installment, s
           <span className="font-bold text-sm">EMI Payment Slip · {installment.receiptNo || `EMI #${installment.installmentNo}`}</span>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleDownloadPdf}
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              PDF
+            </button>
+            <button
               onClick={() => window.print()}
               className="flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print Slip
+              Print
             </button>
             <button onClick={onClose} className="p-1 text-slate-300 hover:text-white cursor-pointer">
               <X className="w-5 h-5" />

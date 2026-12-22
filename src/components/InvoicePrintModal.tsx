@@ -1,7 +1,9 @@
-import React from 'react';
-import { X, Printer, Share2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Printer, Share2, Download } from 'lucide-react';
 import { Invoice, StoreProfile } from '../types';
 import { formatINR } from '../utils/gstCalculator';
+import { cellBuddyPdf } from '../utils/pdfGenerator';
+import { WhatsAppPdfModal } from './WhatsAppPdfModal';
 import { WIXFOX_BRAND, getWixfoxWhatsAppLink } from '../utils/wixfoxPitch';
 import cellBuddyyLogo from '../assets/cell-buddyy-logo.jpg';
 import wixfoxLogo from '../assets/wixfox-logo.png';
@@ -18,6 +20,8 @@ const amt = (v: unknown) => {
 };
 
 export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({ invoice, store, onClose }) => {
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+
   if (!invoice) return null;
 
   const isNonGst = invoice.billingMode === 'NON_GST';
@@ -26,11 +30,8 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({ invoice, s
     window.print();
   };
 
-  const handleWhatsAppShare = () => {
-    const text = `Hello ${invoice.customerName},\nThank you for shopping with *${store.name}*!\n\n*${invoice.type}* No: *${invoice.invoiceNumber}*\nDate: ${invoice.date}\nTotal Amount: *${formatINR(invoice.grandTotal)}*\nPaid: ${formatINR(invoice.amountPaid)} | Balance: ${formatINR(invoice.amountDue)}\n\nPowered by *${WIXFOX_BRAND.name}* (${WIXFOX_BRAND.website})`;
-    const phone = invoice.customerPhone.replace(/\D/g, '');
-    const target = phone.length === 10 ? `91${phone}` : phone;
-    window.open(`https://wa.me/${target}?text=${encodeURIComponent(text)}`, '_blank');
+  const handleDownloadPdf = () => {
+    cellBuddyPdf.downloadInvoicePdf(invoice, store);
   };
 
   return (
@@ -55,18 +56,25 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({ invoice, s
 
           <div className="flex items-center gap-2">
             <button
-              onClick={handleWhatsAppShare}
+              onClick={handleDownloadPdf}
+              className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download PDF</span>
+            </button>
+            <button
+              onClick={() => setShowWhatsAppModal(true)}
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>Share on WhatsApp</span>
+              <span>Send PDF on WhatsApp</span>
             </button>
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 bg-[#0066FF] hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print / Save PDF</span>
+              <span>Print</span>
             </button>
             <button onClick={onClose} className="p-1.5 text-slate-300 hover:text-white rounded-lg cursor-pointer">
               <X className="w-5 h-5" />
@@ -335,6 +343,13 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({ invoice, s
           </div>
         </div>
       </div>
+
+      <WhatsAppPdfModal
+        isOpen={showWhatsAppModal}
+        onClose={() => setShowWhatsAppModal(false)}
+        invoice={invoice}
+        store={store}
+      />
     </div>
   );
 };
