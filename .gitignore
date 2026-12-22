@@ -1,0 +1,6 @@
+node_modules/
+.aisha/
+.env
+.env.local
+.git_token
+*.log

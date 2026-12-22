@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cb-navy: #081833;
+  --cb-blue: #0066FF;
+  --cb-teal: #00C8B8;
+  --cb-coral: #FF6B4A;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
+
+.cb-gradient-bg {
+  background: linear-gradient(135deg, #081833 0%, #0d2b5c 50%, #0066FF 100%);
+}
+
+.cb-accent-gradient {
+  background: linear-gradient(90deg, #0066FF 0%, #00C8B8 100%);
+}
