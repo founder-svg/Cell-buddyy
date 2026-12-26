@@ -289,13 +289,19 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                     <Smartphone className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-black text-sm text-[#081833]">
                         {dev.deviceBrand} {dev.deviceModel}
                       </h3>
-                      <span className="font-mono text-[10px] bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-bold">
-                        {dev.enrollmentCode}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(dev.enrollmentCode, `${dev.id}-enroll`)}
+                        className="font-mono text-[10px] bg-blue-100 text-[#0066FF] hover:bg-blue-200 px-2 py-0.5 rounded font-bold flex items-center gap-1 cursor-pointer"
+                        title="Copy Enrollment Code for Android APK"
+                      >
+                        <span>Enrollment: {dev.enrollmentCode}</span>
+                        {copiedId === `${dev.id}-enroll` ? <Check className="w-2.5 h-2.5" /> : <Copy className="w-2.5 h-2.5" />}
+                      </button>
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Customer: <strong>{dev.customerName}</strong> ({dev.customerPhone})

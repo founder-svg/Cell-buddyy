@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val codeInput = EditText(this).apply {
-            hint = "Enrollment Code (e.g. CB-KEY-8841)"
+            hint = "Enrollment Code (CB-KEY-XXXX) or Lock Key"
             setText(prefs.enrollmentCode)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#94A3B8"))

@@ -75,7 +75,8 @@ class SupabaseSyncService : Service() {
             if (code.isEmpty() || urlStr.isEmpty() || key.isEmpty()) return
 
             try {
-                val url = URL("$urlStr/rest/v1/phone_locks?enrollment_code=eq.$code&select=*")
+                // Accept either Enrollment Code (CB-KEY-XXXX) or Phone Lock Key (CB-XXXX-XXXX-XX)
+                val url = URL("$urlStr/rest/v1/phone_locks?or=(enrollment_code.eq.$code,lock_key.eq.$code)&select=*")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     setRequestProperty("apikey", key)
