@@ -1,6 +1,7 @@
 import { PhoneLockDevice, StoreProfile } from '../types';
 
 export const DEFAULT_SUPABASE_URL = 'https://unmlktxrykqutsgnjqob.supabase.co';
+export const DEFAULT_SUPABASE_KEY = 'sb_publishable_HSMsgPaXzSUQahe5WtKzyQ_0xC934iG';
 const STORAGE_SB_KEY = 'cell_buddyy_supabase_config';
 
 export interface SupabaseConfig {
@@ -15,13 +16,13 @@ export function getSupabaseConfig(): SupabaseConfig {
       const parsed = JSON.parse(raw);
       return {
         url: (parsed.url || DEFAULT_SUPABASE_URL).replace(/\/$/, ''),
-        anonKey: (parsed.anonKey || '').trim()
+        anonKey: (parsed.anonKey || DEFAULT_SUPABASE_KEY).trim()
       };
     }
   } catch {
     // ignore
   }
-  return { url: DEFAULT_SUPABASE_URL, anonKey: '' };
+  return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_KEY };
 }
 
 export function saveSupabaseConfig(cfg: SupabaseConfig) {

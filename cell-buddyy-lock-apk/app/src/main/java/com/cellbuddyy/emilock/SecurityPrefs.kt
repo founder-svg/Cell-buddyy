@@ -63,6 +63,7 @@ class SecurityPrefs(context: Context) {
         set(v) = prefs.edit().putString("supabase_url", v).apply()
 
     var supabaseKey: String
-        get() = prefs.getString("supabase_key", "") ?: ""
+        get() = prefs.getString("supabase_key", "sb_publishable_HSMsgPaXzSUQahe5WtKzyQ_0xC934iG")
+            ?: "sb_publishable_HSMsgPaXzSUQahe5WtKzyQ_0xC934iG"
         set(v) = prefs.edit().putString("supabase_key", v).apply()
 }
