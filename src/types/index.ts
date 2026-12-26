@@ -177,6 +177,9 @@ export interface PhoneLockDevice {
   lastSyncAt: string;
   simBoundNumber: string;
   simTamperAlert: boolean;
+  tamperAlert?: string;
+  lastHeartbeat?: string;
+  isDeviceOwner?: boolean;
   nextDueDate: string;
   dueAmount: number;
   preDueRemindersSent: number; // 0 to 3 before due date

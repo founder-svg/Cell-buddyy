@@ -412,14 +412,22 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                   </div>
                 </div>
 
-                {dev.simTamperAlert && (
+                {(dev.simTamperAlert || dev.tamperAlert) && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>
-                      <strong>SIM Change Detected:</strong> Bound SIM ({dev.simBoundNumber}) was swapped or removed.
+                      <strong>Alert:</strong>{' '}
+                      {dev.tamperAlert
+                        ? `${dev.tamperAlert} — Customer attempted to disable/uninstall app!`
+                        : `Bound SIM (${dev.simBoundNumber}) was swapped or removed.`}
                     </span>
                   </div>
                 )}
+
+                <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                  <span>Last Heartbeat: {dev.lastHeartbeat || dev.lastSyncAt}</span>
+                  <span>{dev.isDeviceOwner ? 'Device Owner: ON (Uninstall Blocked)' : 'Test Mode'}</span>
+                </div>
 
                 {/* Action Buttons */}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
@@ -447,10 +455,15 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                   </button>
                   {!isReleased && (
                     <button
-                      onClick={() => onUpdateStatus(dev.id, 'RELEASED_NOC')}
+                      onClick={() => {
+                        if (window.confirm(`Stop backend forever for ${dev.customerName} and allow app uninstall?`)) {
+                          onUpdateStatus(dev.id, 'RELEASED_NOC');
+                        }
+                      }}
                       className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 px-3 rounded-xl cursor-pointer"
+                      title="Stops background service forever and unlocks app uninstall"
                     >
-                      Release NOC
+                      Stop Forever (NOC)
                     </button>
                   )}
                   <button

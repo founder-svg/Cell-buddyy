@@ -20,6 +20,16 @@ class DeviceAdminReceiver : AndroidDeviceAdminReceiver() {
         applyTamperProofPolicies(context)
     }
 
+    override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
+        SupabaseSyncService.reportTamperAlert(context, "ADMIN_DISABLE_ATTEMPTED")
+        return "Cell Buddyy EMI Protection is active. Disabling will alert the store."
+    }
+
+    override fun onDisabled(context: Context, intent: Intent) {
+        super.onDisabled(context, intent)
+        SupabaseSyncService.reportTamperAlert(context, "ADMIN_DISABLED_OR_UNINSTALLED")
+    }
+
     companion object {
         fun getComponentName(context: Context): ComponentName =
             ComponentName(context, DeviceAdminReceiver::class.java)

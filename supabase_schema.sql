@@ -18,8 +18,15 @@ create table if not exists public.phone_locks (
   store_phone text not null default '+91 98250 44110',
   store_upi text not null default 'cellbuddyy@hdfcbank',
   lock_message text not null default '',
+  last_heartbeat timestamptz,
+  tamper_alert text not null default '',
+  is_device_owner boolean not null default false,
   updated_at timestamptz not null default now()
 );
+
+alter table public.phone_locks add column if not exists last_heartbeat timestamptz;
+alter table public.phone_locks add column if not exists tamper_alert text not null default '';
+alter table public.phone_locks add column if not exists is_device_owner boolean not null default false;
 
 alter table public.phone_locks enable row level security;
 
