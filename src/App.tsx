@@ -54,6 +54,7 @@ export function App() {
     payEmiInstallment,
     toggleAutopay,
     updateLockDeviceStatus,
+    addTestLockDevice,
     sendLockReminder,
     regenerateLockKey,
     resetDemoData
@@ -192,6 +193,7 @@ export function App() {
               devices={lockDevices}
               store={store}
               onUpdateStatus={updateLockDeviceStatus}
+              onAddTestDevice={addTestLockDevice}
               onSendReminder={sendLockReminder}
               onRegenerateKey={regenerateLockKey}
             />

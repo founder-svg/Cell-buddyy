@@ -5,10 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -33,17 +33,24 @@ class MainActivity : AppCompatActivity() {
             workReq
         )
 
+        if (prefs.enrollmentCode.isNotEmpty() && prefs.supabaseKey.isNotEmpty()) {
+            startSyncService()
+        }
+
         if (prefs.isLocked && !prefs.isNocReleased) {
             startActivity(Intent(this, LockScreenActivity::class.java))
             finish()
             return
         }
 
+        val root = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#081833"))
+        }
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#081833"))
-            setPadding(48, 80, 48, 80)
-            gravity = Gravity.CENTER
+            setPadding(48, 64, 48, 64)
+            gravity = Gravity.CENTER_HORIZONTAL
         }
 
         val title = TextView(this).apply {
@@ -55,18 +62,63 @@ class MainActivity : AppCompatActivity() {
 
         val status = TextView(this).apply {
             text = if (isOwner) {
-                "Device Owner Active (Tamper-Proof Protection Enabled)\nStore: ${prefs.storeName}\nHelpline: ${prefs.storePhone}"
+                "Device Owner Active (Tamper-Proof Protection)"
             } else {
-                "Not Enrolled as Device Owner.\nRun via QR Provisioning or:\nadb shell dpm set-device-owner com.cellbuddyy.emilock/.DeviceAdminReceiver"
+                "Standard Test Mode (For full hack-proof lock, enroll via QR or ADB Device Owner)"
             }
-            textSize = 14f
-            setTextColor(Color.parseColor(if (isOwner) "#00C8B8" else "#FF6B4A"))
+            textSize = 13f
+            setTextColor(Color.parseColor(if (isOwner) "#00C8B8" else "#FDE047"))
             gravity = Gravity.CENTER
-            setPadding(0, 24, 0, 0)
+            setPadding(0, 12, 0, 28)
+        }
+
+        val codeInput = EditText(this).apply {
+            hint = "Enrollment Code (e.g. CB-KEY-8841)"
+            setText(prefs.enrollmentCode)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#94A3B8"))
+        }
+
+        val keyInput = EditText(this).apply {
+            hint = "Supabase Publishable Key (sb_publishable_...)"
+            setText(prefs.supabaseKey)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#94A3B8"))
+        }
+
+        val saveBtn = Button(this).apply {
+            text = "ACTIVATE LIVE SYNC WITH CRM"
+            setBackgroundColor(Color.parseColor("#00C8B8"))
+            setTextColor(Color.parseColor("#081833"))
+            setOnClickListener {
+                val c = codeInput.text.toString().trim().uppercase()
+                val k = keyInput.text.toString().trim()
+                if (c.isEmpty() || k.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "Enter Enrollment Code & Key", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                prefs.enrollmentCode = c
+                prefs.supabaseKey = k
+                startSyncService()
+                Toast.makeText(this@MainActivity, "Synced! Listening for CRM commands...", Toast.LENGTH_LONG).show()
+            }
         }
 
         layout.addView(title)
         layout.addView(status)
-        setContentView(layout)
+        layout.addView(codeInput)
+        layout.addView(keyInput)
+        layout.addView(saveBtn)
+        root.addView(layout)
+        setContentView(root)
+    }
+
+    private fun startSyncService() {
+        val svc = Intent(this, SupabaseSyncService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(svc)
+        } else {
+            startService(svc)
+        }
     }
 }

@@ -13,15 +13,30 @@ import {
   Check,
   X,
   BellRing,
-  Eye
+  Eye,
+  Plus,
+  Cloud
 } from 'lucide-react';
 import { PhoneLockDevice, LockStatus, StoreProfile } from '../types';
 import { formatINR } from '../utils/gstCalculator';
+import {
+  getSupabaseConfig,
+  saveSupabaseConfig,
+  syncDeviceToSupabase
+} from '../services/supabaseSync';
 
 interface PhoneLockViewProps {
   devices: PhoneLockDevice[];
   store: StoreProfile;
   onUpdateStatus: (deviceId: string, status: LockStatus, customMessage?: string) => void;
+  onAddTestDevice: (input: {
+    customerName: string;
+    customerPhone: string;
+    deviceBrand: string;
+    deviceModel: string;
+    dueAmount: number;
+    nextDueDate: string;
+  }) => PhoneLockDevice;
   onSendReminder: (deviceId: string, stage: 'PRE_DUE' | 'POST_DUE') => void;
   onRegenerateKey: (deviceId: string) => void;
 }
@@ -30,12 +45,67 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
   devices,
   store,
   onUpdateStatus,
+  onAddTestDevice,
   onSendReminder,
   onRegenerateKey
 }) => {
   const [inspectDevice, setInspectDevice] = useState<PhoneLockDevice | null>(null);
   const [previewLockDevice, setPreviewLockDevice] = useState<PhoneLockDevice | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Quick Register Test Phone
+  const [showRegister, setShowRegister] = useState(false);
+  const [regName, setRegName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regBrand, setRegBrand] = useState('');
+  const [regModel, setRegModel] = useState('');
+  const [regDueAmt, setRegDueAmt] = useState(2500);
+  const [regDueDate, setRegDueDate] = useState(new Date().toISOString().slice(0, 10));
+
+  // Supabase Cloud Sync Config
+  const initialSb = getSupabaseConfig();
+  const [sbUrl, setSbUrl] = useState(initialSb.url);
+  const [sbKey, setSbKey] = useState(initialSb.anonKey);
+  const [sbStatus, setSbStatus] = useState('');
+
+  const handleSaveAndSyncAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    saveSupabaseConfig({ url: sbUrl, anonKey: sbKey });
+    if (!sbKey.trim()) {
+      setSbStatus('Please paste your full Supabase Publishable key (sb_publishable_...)');
+      return;
+    }
+    setSbStatus('Syncing devices to Supabase...');
+    let okCount = 0;
+    let lastErr = '';
+    for (const d of devices) {
+      const res = await syncDeviceToSupabase(d, store);
+      if (res.ok) okCount++;
+      else lastErr = res.error || 'Sync failed';
+    }
+    setSbStatus(
+      okCount === devices.length
+        ? `✅ Synced ${okCount} device(s) to Supabase!`
+        : `⚠️ Synced ${okCount}/${devices.length}. Error: ${lastErr}`
+    );
+  };
+
+  const handleRegisterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onAddTestDevice({
+      customerName: regName,
+      customerPhone: regPhone,
+      deviceBrand: regBrand,
+      deviceModel: regModel,
+      dueAmount: regDueAmt,
+      nextDueDate: regDueDate
+    });
+    setRegName('');
+    setRegPhone('');
+    setRegBrand('');
+    setRegModel('');
+    setShowRegister(false);
+  };
 
   const copyText = (text: string, id: string) => {
     navigator.clipboard?.writeText(text);
@@ -77,7 +147,14 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
           </p>
         </div>
 
-        <div className="flex gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setShowRegister(!showRegister)}
+            className="bg-[#00C8B8] hover:bg-teal-400 text-[#081833] font-black px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow"
+          >
+            <Plus className="w-4 h-4" /> Register Test Phone
+          </button>
           <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center">
             <p className="text-slate-300 text-[10px] uppercase">Enrolled</p>
             <p className="text-lg font-black">{devices.length}</p>
@@ -90,6 +167,95 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Supabase Live Cloud Sync Bar */}
+      <form
+        onSubmit={handleSaveAndSyncAll}
+        className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center gap-3 text-xs"
+      >
+        <div className="flex items-center gap-2 text-[#081833] font-bold shrink-0">
+          <Cloud className="w-4 h-4 text-[#0066FF]" />
+          <span>Supabase Live Sync:</span>
+        </div>
+        <input
+          value={sbUrl}
+          onChange={(e) => setSbUrl(e.target.value)}
+          placeholder="Supabase URL"
+          className="border border-slate-300 rounded-xl px-3 py-1.5 font-mono text-xs flex-1 min-w-[200px]"
+        />
+        <input
+          value={sbKey}
+          onChange={(e) => setSbKey(e.target.value)}
+          placeholder="Paste full Publishable key (sb_publishable_...)"
+          className="border border-slate-300 rounded-xl px-3 py-1.5 font-mono text-xs flex-1 min-w-[240px]"
+        />
+        <button
+          type="submit"
+          className="bg-[#081833] hover:bg-[#0066FF] text-white font-bold px-4 py-2 rounded-xl cursor-pointer shrink-0"
+        >
+          Save & Sync Devices
+        </button>
+        {sbStatus && <span className="text-[11px] font-bold text-[#0066FF]">{sbStatus}</span>}
+      </form>
+
+      {/* Register Test Phone Form */}
+      {showRegister && (
+        <form
+          onSubmit={handleRegisterSubmit}
+          className="bg-white rounded-2xl p-5 border-2 border-[#00C8B8] shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
+        >
+          <input
+            required
+            placeholder="Your / Teammate Name *"
+            value={regName}
+            onChange={(e) => setRegName(e.target.value)}
+            className="border border-slate-300 rounded-xl px-3 py-2"
+          />
+          <input
+            required
+            placeholder="Phone Number *"
+            value={regPhone}
+            onChange={(e) => setRegPhone(e.target.value)}
+            className="border border-slate-300 rounded-xl px-3 py-2"
+          />
+          <input
+            required
+            placeholder="Phone Brand (e.g. Samsung / Vivo) *"
+            value={regBrand}
+            onChange={(e) => setRegBrand(e.target.value)}
+            className="border border-slate-300 rounded-xl px-3 py-2"
+          />
+          <input
+            required
+            placeholder="Phone Model (e.g. Galaxy A55) *"
+            value={regModel}
+            onChange={(e) => setRegModel(e.target.value)}
+            className="border border-slate-300 rounded-xl px-3 py-2"
+          />
+          <input
+            type="number"
+            min={0}
+            placeholder="Test Due Amount (₹)"
+            value={regDueAmt}
+            onChange={(e) => setRegDueAmt(Number(e.target.value))}
+            className="border border-slate-300 rounded-xl px-3 py-2"
+          />
+          <div className="flex gap-2">
+            <input
+              type="date"
+              value={regDueDate}
+              onChange={(e) => setRegDueDate(e.target.value)}
+              className="border border-slate-300 rounded-xl px-3 py-2 flex-1"
+            />
+            <button
+              type="submit"
+              className="bg-[#081833] text-white font-bold px-4 py-2 rounded-xl cursor-pointer"
+            >
+              Register
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Device Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

@@ -17,6 +17,7 @@ import {
   INITIAL_EMI_PLANS,
   INITIAL_LOCK_DEVICES
 } from '../data/seedData';
+import { syncDeviceToSupabase } from '../services/supabaseSync';
 
 const STORAGE_KEY = 'cell_buddyy_crm_v1';
 
@@ -317,9 +318,8 @@ export function useCellBuddyStore() {
 
   const updateLockDeviceStatus = useCallback(
     (deviceId: string, lockStatus: LockStatus, customMessage?: string) => {
-      setState((prev) => ({
-        ...prev,
-        lockDevices: prev.lockDevices.map((d) =>
+      setState((prev) => {
+        const nextLocks = prev.lockDevices.map((d) =>
           d.id === deviceId
             ? {
                 ...d,
@@ -328,16 +328,68 @@ export function useCellBuddyStore() {
                 lastSyncAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
               }
             : d
-        )
-      }));
+        );
+        const updated = nextLocks.find((d) => d.id === deviceId);
+        if (updated) void syncDeviceToSupabase(updated, prev.store);
+        return { ...prev, lockDevices: nextLocks };
+      });
+    },
+    []
+  );
+
+  const addTestLockDevice = useCallback(
+    (input: {
+      customerName: string;
+      customerPhone: string;
+      deviceBrand: string;
+      deviceModel: string;
+      dueAmount: number;
+      nextDueDate: string;
+    }) => {
+      const enrollmentCode = `CB-KEY-${Math.floor(1000 + Math.random() * 9000)}`;
+      const lockKey = generateLockKey();
+      const masterPin = generateMasterPin();
+      const newDev: PhoneLockDevice = {
+        id: `lock-${Date.now()}`,
+        enrollmentCode,
+        emiPlanId: `emi-${Date.now()}`,
+        customerId: `cust-${Date.now()}`,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone,
+        deviceBrand: input.deviceBrand || 'Android',
+        deviceModel: input.deviceModel || 'Smartphone',
+        imei1: 'DEVICE-BOUND',
+        lockKey,
+        masterPin,
+        fcmToken: 'supabase_live_sync',
+        apkVersion: 'v1.0.0-dpc',
+        lockStatus: 'ACTIVE_UNLOCKED',
+        lastSyncAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        simBoundNumber: input.customerPhone,
+        simTamperAlert: false,
+        nextDueDate: input.nextDueDate || new Date().toISOString().slice(0, 10),
+        dueAmount: input.dueAmount || 0,
+        preDueRemindersSent: 0,
+        postDueRemindersSent: 0,
+        lockMessage: `Pay your due EMI of ₹${(input.dueAmount || 0).toLocaleString('en-IN')} to unlock.`,
+        qrPayload: JSON.stringify({
+          app: 'com.cellbuddyy.emilock',
+          enrollmentCode,
+          lockKey
+        })
+      };
+      setState((prev) => {
+        void syncDeviceToSupabase(newDev, prev.store);
+        return { ...prev, lockDevices: [newDev, ...prev.lockDevices] };
+      });
+      return newDev;
     },
     []
   );
 
   const sendLockReminder = useCallback((deviceId: string, stage: 'PRE_DUE' | 'POST_DUE') => {
-    setState((prev) => ({
-      ...prev,
-      lockDevices: prev.lockDevices.map((d) => {
+    setState((prev) => {
+      const nextLocks = prev.lockDevices.map((d) => {
         if (d.id !== deviceId) return d;
         const pre = stage === 'PRE_DUE' ? Math.min(3, (d.preDueRemindersSent || 0) + 1) : d.preDueRemindersSent || 0;
         const post = stage === 'POST_DUE' ? Math.min(3, (d.postDueRemindersSent || 0) + 1) : d.postDueRemindersSent || 0;
@@ -345,11 +397,16 @@ export function useCellBuddyStore() {
           ...d,
           preDueRemindersSent: pre,
           postDueRemindersSent: post,
-          lockStatus: stage === 'POST_DUE' && d.lockStatus === 'ACTIVE_UNLOCKED' ? 'REMINDER_SENT' : d.lockStatus,
+          lockStatus: (stage === 'POST_DUE' && d.lockStatus === 'ACTIVE_UNLOCKED'
+            ? 'REMINDER_SENT'
+            : d.lockStatus) as LockStatus,
           lastSyncAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
         };
-      })
-    }));
+      });
+      const updated = nextLocks.find((d) => d.id === deviceId);
+      if (updated) void syncDeviceToSupabase(updated, prev.store);
+      return { ...prev, lockDevices: nextLocks };
+    });
   }, []);
 
   const regenerateLockKey = useCallback((deviceId: string) => {
@@ -396,6 +453,7 @@ export function useCellBuddyStore() {
     payEmiInstallment,
     toggleAutopay,
     updateLockDeviceStatus,
+    addTestLockDevice,
     sendLockReminder,
     regenerateLockKey,
     resetDemoData

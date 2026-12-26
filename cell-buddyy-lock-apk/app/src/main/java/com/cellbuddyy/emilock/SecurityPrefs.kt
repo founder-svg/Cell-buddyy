@@ -52,4 +52,17 @@ class SecurityPrefs(context: Context) {
     var nextDueEpochMs: Long
         get() = prefs.getLong("next_due_epoch", 0L)
         set(v) = prefs.edit().putLong("next_due_epoch", v).apply()
+
+    var enrollmentCode: String
+        get() = prefs.getString("enrollment_code", "") ?: ""
+        set(v) = prefs.edit().putString("enrollment_code", v).apply()
+
+    var supabaseUrl: String
+        get() = prefs.getString("supabase_url", "https://unmlktxrykqutsgnjqob.supabase.co")
+            ?: "https://unmlktxrykqutsgnjqob.supabase.co"
+        set(v) = prefs.edit().putString("supabase_url", v).apply()
+
+    var supabaseKey: String
+        get() = prefs.getString("supabase_key", "") ?: ""
+        set(v) = prefs.edit().putString("supabase_key", v).apply()
 }

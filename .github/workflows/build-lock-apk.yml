@@ -1,0 +1,46 @@
+name: Build Cell Buddyy Lock APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "cell-buddyy-lock-apk/**"
+      - ".github/workflows/build-lock-apk.yml"
+
+jobs:
+  build-apk:
+    name: Build Cell Buddyy Lock Test APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Verify Android SDK and accept licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - name: Build Debug APK
+        working-directory: cell-buddyy-lock-apk
+        run: gradle assembleDebug
+
+      - name: Upload CellBuddyy-Lock-Test.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CellBuddyy-Lock-Test-APK
+          path: cell-buddyy-lock-apk/app/build/outputs/apk/debug/app-debug.apk
