@@ -369,7 +369,11 @@ export const INITIAL_LOCK_DEVICES: PhoneLockDevice[] = [
     lastSyncAt: '2026-12-22 21:14',
     simBoundNumber: '9825112233',
     simTamperAlert: false,
-    lockMessage: 'EMI Due! Please pay ₹4,723 to Cell Buddyy Mobile Hub (+91 98250 44110) to unlock.',
+    nextDueDate: '2027-01-15',
+    dueAmount: 4723,
+    preDueRemindersSent: 1,
+    postDueRemindersSent: 0,
+    lockMessage: 'Pay your overdue EMI of ₹4,723 to Cell Buddyy Mobile Hub (+91 98250 44110) to unlock.',
     qrPayload: JSON.stringify({
       app: 'com.cellbuddyy.emilock',
       enrollmentCode: 'CB-KEY-8841',
@@ -397,6 +401,10 @@ export const INITIAL_LOCK_DEVICES: PhoneLockDevice[] = [
     lastSyncAt: '2026-12-22 18:40',
     simBoundNumber: '9979045566',
     simTamperAlert: true,
+    nextDueDate: '2026-12-20',
+    dueAmount: 4480,
+    preDueRemindersSent: 3,
+    postDueRemindersSent: 3,
     lockMessage: 'OVERDUE EMI: ₹4,480 due since 20-Dec-2026. Pay via UPI cellbuddyy@hdfcbank or call +91 98250 44110.',
     qrPayload: JSON.stringify({
       app: 'com.cellbuddyy.emilock',

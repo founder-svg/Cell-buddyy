@@ -177,6 +177,10 @@ export interface PhoneLockDevice {
   lastSyncAt: string;
   simBoundNumber: string;
   simTamperAlert: boolean;
+  nextDueDate: string;
+  dueAmount: number;
+  preDueRemindersSent: number; // 0 to 3 before due date
+  postDueRemindersSent: number; // 0 to 3 after due date
   lockMessage: string;
   qrPayload: string;
 }

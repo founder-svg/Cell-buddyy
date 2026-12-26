@@ -47,7 +47,15 @@ function loadState(): CrmState {
         customers: Array.isArray(parsed.customers) ? parsed.customers : INITIAL_CUSTOMERS,
         invoices: Array.isArray(parsed.invoices) ? parsed.invoices : INITIAL_INVOICES,
         emiPlans: Array.isArray(parsed.emiPlans) ? parsed.emiPlans : INITIAL_EMI_PLANS,
-        lockDevices: Array.isArray(parsed.lockDevices) ? parsed.lockDevices : INITIAL_LOCK_DEVICES
+        lockDevices: Array.isArray(parsed.lockDevices)
+          ? parsed.lockDevices.map((d: any) => ({
+              ...d,
+              nextDueDate: d.nextDueDate || new Date().toISOString().slice(0, 10),
+              dueAmount: typeof d.dueAmount === 'number' ? d.dueAmount : 0,
+              preDueRemindersSent: typeof d.preDueRemindersSent === 'number' ? d.preDueRemindersSent : 0,
+              postDueRemindersSent: typeof d.postDueRemindersSent === 'number' ? d.postDueRemindersSent : 0
+            }))
+          : INITIAL_LOCK_DEVICES
       };
     }
   } catch {
@@ -215,6 +223,10 @@ export function useCellBuddyStore() {
               lastSyncAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
               simBoundNumber: invoice.customerPhone,
               simTamperAlert: false,
+              nextDueDate: installments[0]?.dueDate || invoice.date,
+              dueAmount: monthlyEmi,
+              preDueRemindersSent: 0,
+              postDueRemindersSent: 0,
               lockMessage: `EMI Due! Please pay ₹${monthlyEmi.toLocaleString('en-IN')} to ${prev.store.name} (${prev.store.phone}) to unlock.`,
               qrPayload: JSON.stringify({
                 app: 'com.cellbuddyy.emilock',
@@ -322,6 +334,24 @@ export function useCellBuddyStore() {
     []
   );
 
+  const sendLockReminder = useCallback((deviceId: string, stage: 'PRE_DUE' | 'POST_DUE') => {
+    setState((prev) => ({
+      ...prev,
+      lockDevices: prev.lockDevices.map((d) => {
+        if (d.id !== deviceId) return d;
+        const pre = stage === 'PRE_DUE' ? Math.min(3, (d.preDueRemindersSent || 0) + 1) : d.preDueRemindersSent || 0;
+        const post = stage === 'POST_DUE' ? Math.min(3, (d.postDueRemindersSent || 0) + 1) : d.postDueRemindersSent || 0;
+        return {
+          ...d,
+          preDueRemindersSent: pre,
+          postDueRemindersSent: post,
+          lockStatus: stage === 'POST_DUE' && d.lockStatus === 'ACTIVE_UNLOCKED' ? 'REMINDER_SENT' : d.lockStatus,
+          lastSyncAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
+        };
+      })
+    }));
+  }, []);
+
   const regenerateLockKey = useCallback((deviceId: string) => {
     setState((prev) => ({
       ...prev,
@@ -366,6 +396,7 @@ export function useCellBuddyStore() {
     payEmiInstallment,
     toggleAutopay,
     updateLockDeviceStatus,
+    sendLockReminder,
     regenerateLockKey,
     resetDemoData
   };

@@ -54,6 +54,7 @@ export function App() {
     payEmiInstallment,
     toggleAutopay,
     updateLockDeviceStatus,
+    sendLockReminder,
     regenerateLockKey,
     resetDemoData
   } = useCellBuddyStore();
@@ -189,7 +190,9 @@ export function App() {
           {activeTab === 'phone-lock' && (
             <PhoneLockView
               devices={lockDevices}
+              store={store}
               onUpdateStatus={updateLockDeviceStatus}
+              onSendReminder={sendLockReminder}
               onRegenerateKey={regenerateLockKey}
             />
           )}

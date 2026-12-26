@@ -11,22 +11,30 @@ import {
   Smartphone,
   Copy,
   Check,
-  X
+  X,
+  BellRing,
+  Eye
 } from 'lucide-react';
-import { PhoneLockDevice, LockStatus } from '../types';
+import { PhoneLockDevice, LockStatus, StoreProfile } from '../types';
+import { formatINR } from '../utils/gstCalculator';
 
 interface PhoneLockViewProps {
   devices: PhoneLockDevice[];
+  store: StoreProfile;
   onUpdateStatus: (deviceId: string, status: LockStatus, customMessage?: string) => void;
+  onSendReminder: (deviceId: string, stage: 'PRE_DUE' | 'POST_DUE') => void;
   onRegenerateKey: (deviceId: string) => void;
 }
 
 export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
   devices,
+  store,
   onUpdateStatus,
+  onSendReminder,
   onRegenerateKey
 }) => {
   const [inspectDevice, setInspectDevice] = useState<PhoneLockDevice | null>(null);
+  const [previewLockDevice, setPreviewLockDevice] = useState<PhoneLockDevice | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const copyText = (text: string, id: string) => {
@@ -35,20 +43,37 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
     setTimeout(() => setCopiedId(null), 1800);
   };
 
+  const triggerReminderWithWhatsApp = (dev: PhoneLockDevice, stage: 'PRE_DUE' | 'POST_DUE') => {
+    onSendReminder(dev.id, stage);
+    const count =
+      stage === 'PRE_DUE' ? Math.min(3, (dev.preDueRemindersSent || 0) + 1) : Math.min(3, (dev.postDueRemindersSent || 0) + 1);
+    const label = stage === 'PRE_DUE' ? `Pre-Due Reminder ${count}/3` : `OVERDUE Warning ${count}/3`;
+    const msg =
+      `[${label}] Hello ${dev.customerName},\nYour EMI of *${formatINR(dev.dueAmount || 0)}* for *${dev.deviceBrand} ${dev.deviceModel}* (Due: ${dev.nextDueDate}) is ${
+        stage === 'POST_DUE' ? 'OVERDUE' : 'upcoming'
+      }.\nPlease pay via UPI: *${store.upiId}*.\n` +
+      (stage === 'POST_DUE' && count >= 3
+        ? `⚠️ *FINAL NOTICE:* Your phone will be LOCKED automatically if payment is not received today.`
+        : `Pay on time to keep your phone unlocked.`);
+    const digits = dev.customerPhone.replace(/\D/g, '');
+    const target = digits.length === 10 ? `91${digits}` : digits;
+    window.open(`https://wa.me/${target}?text=${encodeURIComponent(msg)}`, '_blank');
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
       <div className="cb-gradient-bg rounded-2xl p-5 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FF6B4A]/20 text-[#FF6B4A] border border-[#FF6B4A]/40 text-[11px] font-bold mb-1.5">
-            Dr. EMI Style MDM · Android APK Ready
+            Device Owner MDM · 3+3 Reminder Escalation · Hack-Free Kiosk Lock
           </span>
           <h1 className="text-xl font-black flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-[#00C8B8]" />
-            Phone Lock Key Management System
+            Phone Lock Key & 3+3 Reminder System
           </h1>
           <p className="text-xs text-slate-300 mt-0.5">
-            Manage IMEI-bound Lock Keys, Offline Unlock PINs, QR Provisioning payloads & Remote Lock/Unlock commands for EMI devices.
+            Send 3 Pre-Due + 3 Post-Due reminders, then lock unpaid phones remotely with English, Hindi & Gujarati Kiosk Lock Screen.
           </p>
         </div>
 
@@ -72,6 +97,9 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
           const isLocked = dev.lockStatus === 'LOCKED';
           const isReleased = dev.lockStatus === 'RELEASED_NOC';
           const isReminder = dev.lockStatus === 'REMINDER_SENT';
+          const preSent = dev.preDueRemindersSent || 0;
+          const postSent = dev.postDueRemindersSent || 0;
+          const readyToLock = postSent >= 3;
 
           return (
             <div
@@ -106,7 +134,9 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                     <p className="text-xs text-slate-600 mt-0.5">
                       Customer: <strong>{dev.customerName}</strong> ({dev.customerPhone})
                     </p>
-                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">IMEI 1: {dev.imei1}</p>
+                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                      Due: <strong>{dev.nextDueDate}</strong> · Amount: <strong>{formatINR(dev.dueAmount || 0)}</strong>
+                    </p>
                   </div>
                 </div>
 
@@ -131,7 +161,51 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                 </div>
               </div>
 
-              {/* Keys & Telemetry */}
+              {/* 3+3 Reminder Escalation Pipeline */}
+              {!isReleased && (
+                <div className="px-5 pt-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-[#081833]">3+3 Reminder Escalation Pipeline</span>
+                      {readyToLock && !isLocked && (
+                        <span className="text-rose-600 font-black animate-pulse">3/3 Overdue Sent — Ready to Lock!</span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="bg-white border border-slate-200 rounded-lg p-2 flex items-center justify-between">
+                        <div>
+                          <p className="text-slate-500 text-[10px]">Before Due (3)</p>
+                          <p className="font-black text-[#0066FF]">{preSent} / 3 Sent</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={preSent >= 3}
+                          onClick={() => triggerReminderWithWhatsApp(dev, 'PRE_DUE')}
+                          className="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-[#0066FF] font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                        >
+                          <BellRing className="w-3 h-3" /> Send
+                        </button>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded-lg p-2 flex items-center justify-between">
+                        <div>
+                          <p className="text-slate-500 text-[10px]">After Due (3)</p>
+                          <p className="font-black text-[#FF6B4A]">{postSent} / 3 Sent</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={postSent >= 3}
+                          onClick={() => triggerReminderWithWhatsApp(dev, 'POST_DUE')}
+                          className="px-2 py-1 rounded bg-orange-50 hover:bg-orange-100 text-[#FF6B4A] font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                        >
+                          <BellRing className="w-3 h-3" /> Warn
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Keys & Actions */}
               <div className="p-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
@@ -172,11 +246,6 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                   </div>
                 )}
 
-                <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
-                  <span>Last APK Heartbeat: {dev.lastSyncAt}</span>
-                  <span className="font-mono">APK {dev.apkVersion}</span>
-                </div>
-
                 {/* Action Buttons */}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                   {!isLocked && !isReleased && (
@@ -195,14 +264,12 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                       <Unlock className="w-3.5 h-3.5" /> Unlock Phone
                     </button>
                   )}
-                  {!isReleased && (
-                    <button
-                      onClick={() => onUpdateStatus(dev.id, 'REMINDER_SENT')}
-                      className="bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold py-2 px-3 rounded-xl cursor-pointer"
-                    >
-                      Send Warning
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setPreviewLockDevice(dev)}
+                    className="bg-slate-100 hover:bg-slate-200 text-[#081833] text-xs font-bold py-2 px-3 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Lock Screen UI
+                  </button>
                   {!isReleased && (
                     <button
                       onClick={() => onUpdateStatus(dev.id, 'RELEASED_NOC')}
@@ -215,7 +282,7 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                     onClick={() => setInspectDevice(dev)}
                     className="bg-[#081833] hover:bg-[#0066FF] text-white text-xs font-bold py-2 px-3 rounded-xl flex items-center gap-1.5 cursor-pointer"
                   >
-                    <QrCode className="w-3.5 h-3.5" /> APK / QR Spec
+                    <QrCode className="w-3.5 h-3.5" /> APK / QR
                   </button>
                 </div>
               </div>
@@ -223,6 +290,44 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
           );
         })}
       </div>
+
+      {/* 3-Language Kiosk Lock Screen Preview Modal */}
+      {previewLockDevice && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#081833] text-white rounded-3xl shadow-2xl max-w-md w-full border-4 border-rose-500 overflow-hidden">
+            <div className="bg-rose-600 px-5 py-3 flex items-center justify-between">
+              <span className="font-black text-sm flex items-center gap-2">
+                <Lock className="w-4 h-4" /> PHONE LOCKED — EMI OVERDUE
+              </span>
+              <button onClick={() => setPreviewLockDevice(null)} className="text-white/80 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-center">
+              <p className="text-xs uppercase tracking-widest text-[#00C8B8] font-bold">{store.name}</p>
+              <p className="text-3xl font-black text-rose-400">{formatINR(previewLockDevice.dueAmount || 0)} DUE</p>
+
+              <div className="space-y-3 text-left bg-white/10 rounded-2xl p-4 border border-white/15">
+                <p className="text-base font-extrabold leading-snug text-white">
+                  🇬🇧 Pay your due EMI amount immediately. Only after payment will your phone be unlocked.
+                </p>
+                <p className="text-base font-extrabold leading-snug text-amber-300 border-t border-white/10 pt-2.5">
+                  🇮🇳 आपकी ईएमआई (EMI) राशि बकाया है। कृपया बकाया भुगतान करें, भुगतान के बाद ही आपका फोन अनलॉक होगा।
+                </p>
+                <p className="text-base font-extrabold leading-snug text-[#00C8B8] border-t border-white/10 pt-2.5">
+                  🇮🇳 તમારો EMI હપ્તો બાકી છે. કૃપા કરીને બાકી રકમ ચૂકવો, ચૂકવણી કર્યા પછી જ તમારો ફોન અનલોક થશે.
+                </p>
+              </div>
+
+              <div className="text-xs text-slate-300 space-y-1">
+                <p>UPI ID: <strong className="text-white font-mono">{store.upiId}</strong></p>
+                <p>Helpline: <strong className="text-white">{store.phone}</strong></p>
+                <p className="text-[11px] text-slate-400">Offline Unlock PIN: {previewLockDevice.masterPin}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Android APK & QR Provisioning Modal */}
       {inspectDevice && (
@@ -239,50 +344,27 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
             </div>
             <div className="p-5 space-y-4 text-xs text-slate-700 max-h-[80vh] overflow-y-auto">
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5">
-                <p className="font-bold text-[#081833] mb-1">How the Android APK Communicates with Cell Buddyy CRM:</p>
+                <p className="font-bold text-[#081833] mb-1">Hack-Free Device Owner Enrollment (`cell-buddyy-lock-apk`):</p>
                 <ol className="list-decimal list-inside space-y-1 text-slate-700">
                   <li>
-                    <strong>Enrollment (Device Owner / DPC):</strong> On a new phone (6-tap Welcome Screen QR) or via
-                    Wireless ADB, the Android APK scans the JSON payload below and binds <code>IMEI1</code> +{' '}
-                    <code>LockKey</code>.
+                    <strong>QR / Wireless ADB Provisioning:</strong> Enroll the APK as <code>Device Owner</code> before
+                    handing over the phone (blocks Uninstall, Safe Mode, Factory Reset & USB Debugging).
                   </li>
                   <li>
-                    <strong>FCM Push Commands:</strong> Clicking <em>Lock Phone</em> or <em>Unlock Phone</em> here
-                    dispatches a Firebase Cloud Messaging (FCM) data message to <code>{inspectDevice.fcmToken}</code>.
+                    <strong>3+3 Escalation + Offline Lock:</strong> APK runs WorkManager offline checks + receives FCM{' '}
+                    <code>LOCK_DEVICE</code> / <code>UNLOCK_DEVICE</code> commands.
                   </li>
                   <li>
-                    <strong>Offline PIN Fallback:</strong> Even if the customer turns off mobile data/Wi-Fi, entering
-                    Master PIN <code className="font-bold text-[#0066FF]">{inspectDevice.masterPin}</code> on the lock
-                    screen unlocks the device offline.
+                    <strong>Offline PIN Fallback:</strong> Entering Master PIN{' '}
+                    <code className="font-bold text-[#0066FF]">{inspectDevice.masterPin}</code> unlocks the phone offline.
                   </li>
                 </ol>
               </div>
 
               <div>
-                <p className="font-bold text-[#081833] mb-1">QR Provisioning Payload (For Android APK Scanner):</p>
+                <p className="font-bold text-[#081833] mb-1">QR Provisioning Payload:</p>
                 <pre className="bg-slate-900 text-teal-300 p-3 rounded-xl font-mono text-[11px] overflow-x-auto">
                   {JSON.stringify(JSON.parse(inspectDevice.qrPayload), null, 2)}
-                </pre>
-              </div>
-
-              <div>
-                <p className="font-bold text-[#081833] mb-1">FCM / REST Command Payload (Web CRM → Android APK):</p>
-                <pre className="bg-slate-900 text-sky-300 p-3 rounded-xl font-mono text-[11px] overflow-x-auto">
-{JSON.stringify(
-  {
-    to: inspectDevice.fcmToken,
-    priority: 'high',
-    data: {
-      action: inspectDevice.lockStatus === 'LOCKED' ? 'LOCK_DEVICE' : 'UNLOCK_DEVICE',
-      enrollmentCode: inspectDevice.enrollmentCode,
-      imei1: inspectDevice.imei1,
-      lockKey: inspectDevice.lockKey,
-      lockMessage: inspectDevice.lockMessage
-    }
-  },
-  null,
-  2
-)}
                 </pre>
               </div>
             </div>
