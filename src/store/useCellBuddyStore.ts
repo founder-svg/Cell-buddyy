@@ -17,7 +17,7 @@ import {
   INITIAL_EMI_PLANS,
   INITIAL_LOCK_DEVICES
 } from '../data/seedData';
-import { syncDeviceToSupabase } from '../services/supabaseSync';
+import { syncDeviceToSupabase, deleteDeviceFromSupabase } from '../services/supabaseSync';
 
 const STORAGE_KEY = 'cell_buddyy_crm_v1';
 
@@ -409,6 +409,14 @@ export function useCellBuddyStore() {
     });
   }, []);
 
+  const deleteLockDevice = useCallback((deviceId: string) => {
+    void deleteDeviceFromSupabase(deviceId);
+    setState((prev) => ({
+      ...prev,
+      lockDevices: prev.lockDevices.filter((d) => d.id !== deviceId)
+    }));
+  }, []);
+
   const regenerateLockKey = useCallback((deviceId: string) => {
     setState((prev) => ({
       ...prev,
@@ -455,6 +463,7 @@ export function useCellBuddyStore() {
     updateLockDeviceStatus,
     addTestLockDevice,
     sendLockReminder,
+    deleteLockDevice,
     regenerateLockKey,
     resetDemoData
   };

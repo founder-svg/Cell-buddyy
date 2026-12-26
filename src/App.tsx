@@ -56,6 +56,7 @@ export function App() {
     updateLockDeviceStatus,
     addTestLockDevice,
     sendLockReminder,
+    deleteLockDevice,
     regenerateLockKey,
     resetDemoData
   } = useCellBuddyStore();
@@ -195,6 +196,7 @@ export function App() {
               onUpdateStatus={updateLockDeviceStatus}
               onAddTestDevice={addTestLockDevice}
               onSendReminder={sendLockReminder}
+              onDeleteDevice={deleteLockDevice}
               onRegenerateKey={regenerateLockKey}
             />
           )}

@@ -1,11 +1,17 @@
 package com.cellbuddyy.emilock
 
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.WindowManager
@@ -19,6 +25,28 @@ import androidx.appcompat.app.AppCompatActivity
 class LockScreenActivity : AppCompatActivity() {
 
     private lateinit var prefs: SecurityPrefs
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            unlockAndClose()
+        }
+    }
+
+    private val unlockCheckRunnable = object : Runnable {
+        override fun run() {
+            if (!prefs.isLocked) {
+                unlockAndClose()
+            } else {
+                handler.postDelayed(this, 2000L)
+            }
+        }
+    }
+
+    private fun unlockAndClose() {
+        try { stopLockTask() } catch (_: Exception) {}
+        finish()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,14 +177,28 @@ class LockScreenActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter(SupabaseSyncService.ACTION_UNLOCK_NOW)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(unlockReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(unlockReceiver, filter)
+        }
+        handler.post(unlockCheckRunnable)
+
         if (prefs.isLocked) {
             val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
             if (am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
                 try { startLockTask() } catch (_: Exception) {}
             }
         } else {
-            finish()
+            unlockAndClose()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        handler.removeCallbacks(unlockCheckRunnable)
+        try { unregisterReceiver(unlockReceiver) } catch (_: Exception) {}
     }
 
     @Deprecated("Deprecated in Java")

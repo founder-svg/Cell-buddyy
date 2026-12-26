@@ -30,7 +30,7 @@ class SupabaseSyncService : Service() {
         override fun run() {
             if (!running) return
             executor.execute { pollOnce(applicationContext) }
-            handler.postDelayed(this, 8000L)
+            handler.postDelayed(this, 5000L)
         }
     }
 
@@ -67,6 +67,12 @@ class SupabaseSyncService : Service() {
     }
 
     companion object {
+        const val ACTION_UNLOCK_NOW = "com.cellbuddyy.emilock.ACTION_UNLOCK_NOW"
+
+        private fun notifyUnlockNow(context: Context) {
+            context.sendBroadcast(Intent(ACTION_UNLOCK_NOW).setPackage(context.packageName))
+        }
+
         fun pollOnce(context: Context) {
             val prefs = SecurityPrefs(context)
             val code = prefs.enrollmentCode.trim()
@@ -101,6 +107,7 @@ class SupabaseSyncService : Service() {
                             prefs.isLocked = false
                             prefs.isNocReleased = true
                             DeviceAdminReceiver.releaseDeviceOnNoc(context)
+                            notifyUnlockNow(context)
                         } else if (status == "LOCKED") {
                             val wasLocked = prefs.isLocked
                             prefs.isLocked = true
@@ -111,8 +118,17 @@ class SupabaseSyncService : Service() {
                                 context.startActivity(i)
                             }
                         } else {
-                            prefs.isLocked = false
+                            if (prefs.isLocked) {
+                                prefs.isLocked = false
+                                notifyUnlockNow(context)
+                            }
                         }
+                    } else {
+                        // Row deleted from CRM -> wipe local phone data, release lock & unlock immediately
+                        prefs.isLocked = false
+                        prefs.clearAll()
+                        DeviceAdminReceiver.releaseDeviceOnNoc(context)
+                        notifyUnlockNow(context)
                     }
                 }
                 conn.disconnect()

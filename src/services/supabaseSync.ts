@@ -126,3 +126,23 @@ export async function fetchDevicesFromSupabase(): Promise<PhoneLockDevice[] | nu
     return null;
   }
 }
+
+export async function deleteDeviceFromSupabase(deviceId: string): Promise<{ ok: boolean; error?: string }> {
+  const { url, anonKey } = getSupabaseConfig();
+  if (!url || !anonKey) return { ok: false, error: 'Missing Supabase key' };
+  try {
+    const res = await fetch(`${url}/rest/v1/phone_locks?id=eq.${encodeURIComponent(deviceId)}`, {
+      method: 'DELETE',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`
+      }
+    });
+    if (!res.ok) {
+      return { ok: false, error: `${res.status}` };
+    }
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error' };
+  }
+}

@@ -15,7 +15,8 @@ import {
   BellRing,
   Eye,
   Plus,
-  Cloud
+  Cloud,
+  Trash2
 } from 'lucide-react';
 import { PhoneLockDevice, LockStatus, StoreProfile } from '../types';
 import { formatINR } from '../utils/gstCalculator';
@@ -38,6 +39,7 @@ interface PhoneLockViewProps {
     nextDueDate: string;
   }) => PhoneLockDevice;
   onSendReminder: (deviceId: string, stage: 'PRE_DUE' | 'POST_DUE') => void;
+  onDeleteDevice: (deviceId: string) => void;
   onRegenerateKey: (deviceId: string) => void;
 }
 
@@ -47,6 +49,7 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
   onUpdateStatus,
   onAddTestDevice,
   onSendReminder,
+  onDeleteDevice,
   onRegenerateKey
 }) => {
   const [inspectDevice, setInspectDevice] = useState<PhoneLockDevice | null>(null);
@@ -455,6 +458,17 @@ export const PhoneLockView: React.FC<PhoneLockViewProps> = ({
                     className="bg-[#081833] hover:bg-[#0066FF] text-white text-xs font-bold py-2 px-3 rounded-xl flex items-center gap-1.5 cursor-pointer"
                   >
                     <QrCode className="w-3.5 h-3.5" /> APK / QR
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (window.confirm(`Delete ${dev.customerName}'s device? This will wipe its lock data and unlock the phone.`)) {
+                        onDeleteDevice(dev.id);
+                      }
+                    }}
+                    className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold py-2 px-3 rounded-xl flex items-center gap-1 cursor-pointer"
+                    title="Delete device from CRM & unlock phone"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
                   </button>
                 </div>
               </div>

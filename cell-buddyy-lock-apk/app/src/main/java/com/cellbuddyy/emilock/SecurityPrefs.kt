@@ -66,4 +66,8 @@ class SecurityPrefs(context: Context) {
         get() = prefs.getString("supabase_key", "sb_publishable_HSMsgPaXzSUQahe5WtKzyQ_0xC934iG")
             ?: "sb_publishable_HSMsgPaXzSUQahe5WtKzyQ_0xC934iG"
         set(v) = prefs.edit().putString("supabase_key", v).apply()
+
+    fun clearAll() {
+        prefs.edit().clear().apply()
+    }
 }
