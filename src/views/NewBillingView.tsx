@@ -6,7 +6,9 @@ import {
   ShieldCheck,
   Lock,
   Smartphone,
-  CheckCircle2
+  CheckCircle2,
+  UserPlus,
+  Users
 } from 'lucide-react';
 import {
   BillingMode,
@@ -25,9 +27,10 @@ interface NewBillingViewProps {
   stock: StockItem[];
   customers: Customer[];
   invoiceCount: number;
+  onAddCustomer: (c: Omit<Customer, 'id' | 'createdAt'>) => Customer;
   onCreateInvoice: (
     invoice: Invoice,
-    soldStockIds: string[],
+    soldStockItems: Array<{ stockId: string; quantity: number }>,
     emiSetup?: {
       downPayment: number;
       tenureMonths: number;
@@ -58,11 +61,23 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
   stock,
   customers,
   invoiceCount,
+  onAddCustomer,
   onCreateInvoice,
   onPreviewInvoice
 }) => {
   const [billingMode, setBillingMode] = useState<BillingMode>('GST');
+  const [partyMode, setPartyMode] = useState<'EXISTING' | 'NEW'>('EXISTING');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(customers[0]?.id || '');
+
+  // New Custom Party fields (auto-registered in Party module on billing)
+  const [newPartyName, setNewPartyName] = useState('');
+  const [newPartyPhone, setNewPartyPhone] = useState('');
+  const [newPartyAddress, setNewPartyAddress] = useState('');
+  const [newPartyCity, setNewPartyCity] = useState('Gandhidham');
+  const [newPartyAadhaar, setNewPartyAadhaar] = useState('');
+  const [newPartyPan, setNewPartyPan] = useState('');
+  const [newPartyGstin, setNewPartyGstin] = useState('');
+
   const [isInterState, setIsInterState] = useState(false);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('UPI');
   const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
@@ -75,7 +90,7 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
   const [autopayHandle, setAutopayHandle] = useState('');
   const [enablePhoneLock, setEnablePhoneLock] = useState(true);
 
-  const availableStock = useMemo(() => stock.filter((s) => s.status === 'In Stock'), [stock]);
+  const availableStock = useMemo(() => stock.filter((s) => (s.quantity || 0) > 0), [stock]);
 
   const [lines, setLines] = useState<DraftLine[]>([
     {
@@ -84,8 +99,8 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
       productName: availableStock[0]
         ? `${availableStock[0].brand} ${availableStock[0].model} (${availableStock[0].variant})`
         : 'Smartphone',
-      imei1: availableStock[0]?.imei1 || '',
-      imei2: availableStock[0]?.imei2 || '',
+      imei1: '',
+      imei2: '',
       hsnCode: availableStock[0]?.hsnCode || '8517',
       quantity: 1,
       rate: availableStock[0]?.salePrice || 20000,
@@ -112,8 +127,6 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
               ...l,
               stockId: stk.id,
               productName: `${stk.brand} ${stk.model} (${stk.variant})`,
-              imei1: stk.imei1,
-              imei2: stk.imei2 || '',
               hsnCode: stk.hsnCode,
               rate: baseRate,
               gstRate: stk.gstRate
@@ -184,7 +197,33 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCustomer) return;
+
+    let activeCustomer = selectedCustomer;
+    if (partyMode === 'NEW') {
+      if (!newPartyName.trim() || !newPartyPhone.trim()) return;
+      activeCustomer = onAddCustomer({
+        name: newPartyName.trim(),
+        phone: newPartyPhone.trim(),
+        address: newPartyAddress.trim() || 'Walk-in Customer',
+        city: newPartyCity.trim() || store.city,
+        state: store.state,
+        stateCode: store.stateCode,
+        aadhaarNumber: newPartyAadhaar.trim() || 'N/A',
+        panNumber: newPartyPan.trim().toUpperCase() || 'N/A',
+        gstin: newPartyGstin.trim().toUpperCase() || undefined,
+        kycVerified: Boolean(newPartyAadhaar.trim() && newPartyPan.trim())
+      });
+      setSelectedCustomerId(activeCustomer.id);
+      setPartyMode('EXISTING');
+      setNewPartyName('');
+      setNewPartyPhone('');
+      setNewPartyAddress('');
+      setNewPartyAadhaar('');
+      setNewPartyPan('');
+      setNewPartyGstin('');
+    }
+
+    if (!activeCustomer) return;
 
     const isNonGst = billingMode === 'NON_GST';
     const prefix = isNonGst ? 'CB-NG' : 'CB-GST';
@@ -198,15 +237,15 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
       type: isNonGst ? 'Cash Memo' : 'Tax Invoice',
       date: billDate,
       dueDate: billDate,
-      customerId: selectedCustomer.id,
-      customerName: selectedCustomer.name,
-      customerPhone: selectedCustomer.phone,
-      customerAddress: selectedCustomer.address,
-      customerState: selectedCustomer.state,
-      customerStateCode: selectedCustomer.stateCode,
-      customerGstin: selectedCustomer.gstin,
-      customerAadhaar: selectedCustomer.aadhaarNumber,
-      customerPan: selectedCustomer.panNumber,
+      customerId: activeCustomer.id,
+      customerName: activeCustomer.name,
+      customerPhone: activeCustomer.phone,
+      customerAddress: activeCustomer.address,
+      customerState: activeCustomer.state,
+      customerStateCode: activeCustomer.stateCode,
+      customerGstin: activeCustomer.gstin,
+      customerAadhaar: activeCustomer.aadhaarNumber,
+      customerPan: activeCustomer.panNumber,
       isInterState,
       items: computedLines,
       taxableTotal: totals.taxableTotal,
@@ -223,18 +262,20 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
       status: isEmi ? 'EMI Active' : 'Paid'
     };
 
-    const soldStockIds = lines.map((l) => l.stockId).filter(Boolean) as string[];
+    const soldStockItems = lines
+      .filter((l) => Boolean(l.stockId))
+      .map((l) => ({ stockId: l.stockId as string, quantity: l.quantity || 1 }));
 
     onCreateInvoice(
       newInv,
-      soldStockIds,
+      soldStockItems,
       isEmi
         ? {
             downPayment,
             tenureMonths,
             interestRateMonthly,
             autopayStatus,
-            autopayUpiOrBank: autopayHandle || `${selectedCustomer.phone}@upi`,
+            autopayUpiOrBank: autopayHandle || `${activeCustomer.phone}@upi`,
             enablePhoneLock
           }
         : undefined
@@ -304,55 +345,141 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Customer & Bill Metadata */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-slate-600 mb-1">Customer (with Aadhaar / PAN KYC)</label>
-            <select
-              value={selectedCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
-            >
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} · {c.phone} (Aadhaar: {c.aadhaarNumber})
-                </option>
-              ))}
-            </select>
-            {selectedCustomer && (
-              <p className="text-[11px] text-slate-500 mt-1.5">
-                KYC: <span className="font-mono font-semibold text-slate-700">Aadhaar {selectedCustomer.aadhaarNumber}</span> ·{' '}
-                <span className="font-mono font-semibold text-slate-700">PAN {selectedCustomer.panNumber}</span>
-              </p>
+        {/* Customer / Party & Bill Metadata */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <span className="text-xs font-black uppercase tracking-wider text-[#081833]">
+              Party / Customer Details
+            </span>
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setPartyMode('EXISTING')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                  partyMode === 'EXISTING' ? 'bg-[#081833] text-white shadow' : 'text-slate-600'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" /> Existing Party
+              </button>
+              <button
+                type="button"
+                onClick={() => setPartyMode('NEW')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                  partyMode === 'NEW' ? 'bg-[#0066FF] text-white shadow' : 'text-slate-600'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" /> + Add New Party
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {partyMode === 'EXISTING' ? (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-600 mb-1">
+                  Select Existing Party (with Aadhaar / PAN KYC)
+                </label>
+                <select
+                  value={selectedCustomerId}
+                  onChange={(e) => setSelectedCustomerId(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0066FF]"
+                >
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} · {c.phone} (Aadhaar: {c.aadhaarNumber})
+                    </option>
+                  ))}
+                </select>
+                {selectedCustomer && (
+                  <p className="text-[11px] text-slate-500 mt-1.5">
+                    KYC: <span className="font-mono font-semibold text-slate-700">Aadhaar {selectedCustomer.aadhaarNumber}</span> ·{' '}
+                    <span className="font-mono font-semibold text-slate-700">PAN {selectedCustomer.panNumber}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="md:col-span-2 bg-blue-50/70 border border-blue-200 rounded-xl p-3 space-y-2.5">
+                <p className="text-[11px] font-bold text-[#0066FF]">
+                  New Custom Party (Auto-saves to Party Module when bill is generated)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    required
+                    placeholder="Party / Customer Name *"
+                    value={newPartyName}
+                    onChange={(e) => setNewPartyName(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                  />
+                  <input
+                    required
+                    placeholder="Mobile Number *"
+                    value={newPartyPhone}
+                    onChange={(e) => setNewPartyPhone(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                  />
+                  <input
+                    placeholder="Aadhaar Number (Optional)"
+                    value={newPartyAadhaar}
+                    onChange={(e) => setNewPartyAadhaar(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white"
+                  />
+                  <input
+                    placeholder="PAN Number (Optional)"
+                    value={newPartyPan}
+                    onChange={(e) => setNewPartyPan(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase bg-white"
+                  />
+                  <input
+                    placeholder="Address"
+                    value={newPartyAddress}
+                    onChange={(e) => setNewPartyAddress(e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      placeholder="City"
+                      value={newPartyCity}
+                      onChange={(e) => setNewPartyCity(e.target.value)}
+                      className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                    />
+                    <input
+                      placeholder="GSTIN (Opt.)"
+                      value={newPartyGstin}
+                      onChange={(e) => setNewPartyGstin(e.target.value)}
+                      className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Bill Date</label>
-            <input
-              type="date"
-              value={billDate}
-              onChange={(e) => setBillDate(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"
-            />
-          </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Bill Date</label>
+              <input
+                type="date"
+                value={billDate}
+                onChange={(e) => setBillDate(e.target.value)}
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1">Payment Mode</label>
-            <select
-              value={paymentMode}
-              onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
-              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-[#081833]"
-            >
-              <option value="UPI">UPI</option>
-              <option value="Cash">Cash</option>
-              <option value="Card">Card</option>
-              <option value="EMI Finance">EMI Finance (with Phone Lock)</option>
-            </select>
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1">Payment Mode</label>
+              <select
+                value={paymentMode}
+                onChange={(e) => setPaymentMode(e.target.value as PaymentMode)}
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-[#081833]"
+              >
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="EMI Finance">EMI Finance (with Phone Lock)</option>
+              </select>
+            </div>
           </div>
 
           {billingMode === 'GST' && (
-            <div className="md:col-span-4 flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2 pt-1">
               <input
                 id="interstate"
                 type="checkbox"
@@ -399,7 +526,7 @@ export const NewBillingView: React.FC<NewBillingViewProps> = ({
                     <option value="">-- Custom Item --</option>
                     {availableStock.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.brand} {s.model} ({s.imei1.slice(-6)}) - ₹{s.salePrice}
+                        [{s.condition === 'First Hand (New)' ? 'New' : s.condition === 'Second Hand (Used)' ? '2nd Hand' : s.condition}] {s.brand} {s.model} (Qty: {s.quantity}) - ₹{s.salePrice}
                       </option>
                     ))}
                   </select>

@@ -36,7 +36,14 @@ function loadState(): CrmState {
       const parsed = JSON.parse(raw);
       return {
         store: parsed.store || DEFAULT_STORE_PROFILE,
-        stock: Array.isArray(parsed.stock) ? parsed.stock : INITIAL_STOCK,
+        stock: Array.isArray(parsed.stock)
+          ? parsed.stock.map((s: any) => ({
+              ...s,
+              condition: s.condition || 'First Hand (New)',
+              category: s.category === 'Accessory' ? 'Other Accessory' : s.category || 'Smartphone',
+              quantity: typeof s.quantity === 'number' ? s.quantity : 1
+            }))
+          : INITIAL_STOCK,
         customers: Array.isArray(parsed.customers) ? parsed.customers : INITIAL_CUSTOMERS,
         invoices: Array.isArray(parsed.invoices) ? parsed.invoices : INITIAL_INVOICES,
         emiPlans: Array.isArray(parsed.emiPlans) ? parsed.emiPlans : INITIAL_EMI_PLANS,
@@ -89,6 +96,15 @@ export function useCellBuddyStore() {
     return newItem;
   }, []);
 
+  const updateStockQuantity = useCallback((stockId: string, delta: number) => {
+    setState((prev) => ({
+      ...prev,
+      stock: prev.stock.map((s) =>
+        s.id === stockId ? { ...s, quantity: Math.max(0, (s.quantity || 0) + delta) } : s
+      )
+    }));
+  }, []);
+
   const addCustomer = useCallback((customer: Omit<Customer, 'id' | 'createdAt'>) => {
     const newCust: Customer = {
       ...customer,
@@ -102,7 +118,7 @@ export function useCellBuddyStore() {
   const createInvoiceWithOptionalEmi = useCallback(
     (
       invoice: Invoice,
-      soldStockIds: string[],
+      soldStockItems: Array<{ stockId: string; quantity: number }>,
       emiSetup?: {
         downPayment: number;
         tenureMonths: number;
@@ -113,15 +129,14 @@ export function useCellBuddyStore() {
       }
     ) => {
       setState((prev) => {
-        const nextStock = prev.stock.map((s) =>
-          soldStockIds.includes(s.id)
-            ? {
-                ...s,
-                status: (emiSetup ? 'Sold (EMI)' : 'Sold (Full)') as StockItem['status'],
-                invoiceId: invoice.id
-              }
-            : s
-        );
+        const deductMap = new Map<string, number>();
+        for (const s of soldStockItems) {
+          deductMap.set(s.stockId, (deductMap.get(s.stockId) || 0) + s.quantity);
+        }
+        const nextStock = prev.stock.map((s) => {
+          const used = deductMap.get(s.id) || 0;
+          return used > 0 ? { ...s, quantity: Math.max(0, (s.quantity || 0) - used) } : s;
+        });
 
         let nextEmiPlans = prev.emiPlans;
         let nextLockDevices = prev.lockDevices;
@@ -134,7 +149,7 @@ export function useCellBuddyStore() {
           const emiId = `emi-${Date.now()}`;
           const lockId = `lock-${Date.now()}`;
           const primaryItem = invoice.items[0];
-          const primaryStock = prev.stock.find((s) => s.id === soldStockIds[0]);
+          const primaryStock = prev.stock.find((s) => s.id === soldStockItems[0]?.stockId);
 
           const installments = Array.from({ length: emiSetup.tenureMonths }, (_, idx) => {
             const d = new Date(invoice.date);
@@ -156,7 +171,7 @@ export function useCellBuddyStore() {
             customerName: invoice.customerName,
             customerPhone: invoice.customerPhone,
             deviceModel: primaryItem?.productName || 'Mobile Device',
-            imei1: primaryItem?.imei1 || primaryStock?.imei1 || 'N/A',
+            imei1: primaryItem?.imei1 || 'N/A',
             totalPrice: invoice.grandTotal,
             downPayment: emiSetup.downPayment,
             loanAmount,
@@ -180,7 +195,7 @@ export function useCellBuddyStore() {
           if (emiSetup.enablePhoneLock) {
             const enrollmentCode = `CB-KEY-${Math.floor(1000 + Math.random() * 9000)}`;
             const lockKey = generateLockKey();
-            const imei1 = primaryItem?.imei1 || primaryStock?.imei1 || 'PENDING-IMEI';
+            const imei1 = primaryItem?.imei1 || 'PENDING-IMEI';
             const newLock: PhoneLockDevice = {
               id: lockId,
               enrollmentCode,
@@ -191,7 +206,7 @@ export function useCellBuddyStore() {
               deviceBrand: primaryStock?.brand || 'Android',
               deviceModel: primaryStock?.model || primaryItem?.productName || 'Smartphone',
               imei1,
-              imei2: primaryItem?.imei2 || primaryStock?.imei2,
+              imei2: primaryItem?.imei2,
               lockKey,
               masterPin: generateMasterPin(),
               fcmToken: `fcm_pending_${Date.now().toString(36)}`,
@@ -345,6 +360,7 @@ export function useCellBuddyStore() {
     ...state,
     updateStore,
     addStockItem,
+    updateStockQuantity,
     addCustomer,
     createInvoiceWithOptionalEmi,
     payEmiInstallment,

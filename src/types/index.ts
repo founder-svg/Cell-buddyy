@@ -22,23 +22,36 @@ export interface StoreProfile {
   upiId: string;
 }
 
+export type StockCategory =
+  | 'Smartphone'
+  | 'Tablet'
+  | 'Smartwatch'
+  | 'Laptop'
+  | 'Audio / Earbuds'
+  | 'Charger / Cable'
+  | 'Cover / Tempered'
+  | 'Other Accessory';
+
+export type StockCondition =
+  | 'First Hand (New)'
+  | 'Second Hand (Used)'
+  | 'Refurbished'
+  | 'Demo / Open Box';
+
 export interface StockItem {
   id: string;
   brand: string;
   model: string;
   variant: string; // e.g., 8GB/128GB · Midnight Black
-  category: 'Smartphone' | 'Tablet' | 'Accessory';
-  imei1: string;
-  imei2?: string;
-  serialNo?: string;
+  category: StockCategory;
+  condition: StockCondition;
+  quantity: number;
   hsnCode: string; // e.g. 8517 for mobile phones
   gstRate: number; // e.g. 18
   purchasePrice: number;
   salePrice: number;
   supplierName: string;
   purchaseDate: string;
-  status: 'In Stock' | 'Sold (Full)' | 'Sold (EMI)';
-  invoiceId?: string;
 }
 
 export interface Customer {

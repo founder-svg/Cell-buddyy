@@ -32,10 +32,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onPreviewInvoice
 }) => {
   const totalSales = invoices.reduce((s, i) => s + i.grandTotal, 0);
-  const inStockCount = stock.filter((s) => s.status === 'In Stock').length;
-  const inStockValue = stock
-    .filter((s) => s.status === 'In Stock')
-    .reduce((s, i) => s + i.purchasePrice, 0);
+  const inStockCount = stock.reduce((sum, s) => sum + (s.quantity || 0), 0);
+  const inStockValue = stock.reduce((sum, i) => sum + i.purchasePrice * (i.quantity || 0), 0);
   const overdueInstallments = emiPlans.reduce(
     (cnt, p) => cnt + p.installments.filter((i) => i.status === 'Overdue').length,
     0
@@ -89,7 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-slate-500">IMEI Stock Available</span>
+            <span className="text-xs font-bold uppercase text-slate-500">Stock Available</span>
             <div className="p-2 rounded-xl bg-teal-50 text-[#00C8B8]">
               <Smartphone className="w-4 h-4" />
             </div>

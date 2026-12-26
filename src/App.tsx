@@ -31,8 +31,8 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'new-bill', label: 'New Bill (GST / Non-GST)', icon: FilePlus2 },
   { id: 'invoices', label: 'Bills & Invoices', icon: FileText },
-  { id: 'stock', label: 'IMEI Stock', icon: Smartphone },
-  { id: 'customers', label: 'Customers (KYC)', icon: Users },
+  { id: 'stock', label: 'Stock Management', icon: Smartphone },
+  { id: 'customers', label: 'Parties / Customers (KYC)', icon: Users },
   { id: 'emi', label: 'EMI & AutoPay', icon: CreditCard },
   { id: 'phone-lock', label: 'Phone Lock Keys', icon: KeyRound },
   { id: 'settings', label: 'Settings', icon: Settings }
@@ -48,6 +48,7 @@ export function App() {
     lockDevices,
     updateStore,
     addStockItem,
+    updateStockQuantity,
     addCustomer,
     createInvoiceWithOptionalEmi,
     payEmiInstallment,
@@ -164,6 +165,7 @@ export function App() {
               stock={stock}
               customers={customers}
               invoiceCount={invoices.length}
+              onAddCustomer={addCustomer}
               onCreateInvoice={createInvoiceWithOptionalEmi}
               onPreviewInvoice={setPreviewInvoice}
             />
@@ -171,7 +173,9 @@ export function App() {
           {activeTab === 'invoices' && (
             <InvoicesListView invoices={invoices} onPreviewInvoice={setPreviewInvoice} />
           )}
-          {activeTab === 'stock' && <StockView stock={stock} onAddStock={addStockItem} />}
+          {activeTab === 'stock' && (
+            <StockView stock={stock} onAddStock={addStockItem} onUpdateQuantity={updateStockQuantity} />
+          )}
           {activeTab === 'customers' && <CustomersView customers={customers} onAddCustomer={addCustomer} />}
           {activeTab === 'emi' && (
             <EmiView
